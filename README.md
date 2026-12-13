@@ -12,15 +12,17 @@ Računarski igrač za igru Triba i aplikacija u kojoj se igra može igrati.
 - Python 3 (radim na 3.13)
 
 ## Pokretanje
-Za sada postoji samo tabla:
+Za sada postoje tabla i geometrija (svaki fajl pokreće svoje testove):
 
 ```
 python3 tabla.py
+python3 geometrija.py
 ```
 
 (README će se dopunjavati kako projekat bude rastao.)
 
 ## Struktura
 - `tabla.py` - klasa za tablu (dimenzije, izbačene tačke, ispis, snimanje u fajl)
+- `geometrija.py` - kolinearnost, tačka na duži, tačke mreže na duži (preko nzd)
 - `ploce/` - snimljene ploče
 - `DNEVNIK.md` - dnevnik odluka
