@@ -17,12 +17,14 @@ Za sada postoje tabla i geometrija (svaki fajl pokreće svoje testove):
 ```
 python3 tabla.py
 python3 geometrija.py
+python3 pravila.py
 ```
 
 (README će se dopunjavati kako projekat bude rastao.)
 
 ## Struktura
 - `tabla.py` - klasa za tablu (dimenzije, izbačene tačke, ispis, snimanje u fajl)
-- `geometrija.py` - kolinearnost, tačka na duži, tačke mreže na duži (preko nzd)
+- `geometrija.py` - kolinearnost, tačka na duži, tačke mreže na duži (preko nzd), presjek duži, dodir trouglova
+- `pravila.py` - provjera dozvoljenog poteza, potrošene tačke
 - `ploce/` - snimljene ploče
 - `DNEVNIK.md` - dnevnik odluka
