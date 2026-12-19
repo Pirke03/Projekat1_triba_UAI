@@ -55,3 +55,30 @@ Pet dana nisam radio na projektu (od 14.12.), pa sam danas u jednom danu uradio 
 
 **Potez klikom.** Igrač klikne tri tačke (ponovni klik poništava izbor), JS ih pošalje serveru, a **pravila provjerava samo Python**. JS ne zna pravila, samo prikazuje poruku koju vrati server (npr. "tacka (0, 0) je vec iskoristena"). Tako su pravila na jednom mjestu i aplikacija ne može dozvoliti potez koji Python ne bi dozvolio.
 - Testirao sam API preko `curl`-a (dozvoljen i nedozvoljen potez, pogrešan JSON, pokušaj čitanja fajla van `web/`) i cijelu partiju na 4×4 do kraja.
+
+### 2026-12-19, nastavak (dan 8 plana): minimax
+
+**Poništavanje poteza (`Igra.vrati_potez`).** Minimax mora probati potez, procijeniti poziciju i vratiti potez. Kopiranje cijele igre za svaki čvor bilo bi sporo, pa sam dodao `vrati_potez`. Tačke vraćenog trougla samo izbacim iz skupa potrošenih. To je sigurno jer se trouglovi ne smiju dodirivati, pa nijedna tačka ne pripada obodu dva trougla. Test: odigraj pa vrati daje isto stanje i iste moguće poteze.
+
+**Minimax (`minimax.py`).** Osnovni minimax bez odsijecanja, do zadate dubine. Vrijednost je uvijek iz ugla AI igrača: na njegovom potezu bira maksimum, na protivnikovom minimum.
+- Kraj igre: igrač na potezu bez poteza gubi, vrijednost ±1000. Dodajem i preostalu dubinu, da AI bira bržu pobjedu i što kasniji poraz.
+- Poseban slučaj: ako u poziciji postoji **tačno jedan** potez, igrač na potezu sigurno pobjeđuje. Poslije poteza mogući potezi su podskup dosadašnjih bez odigranog, dakle prazan skup. Ovo se prepozna bez spuštanja za još jedan nivo.
+- Kad je više poteza jednako dobro, AI bira slučajno među njima (svoj `random.Random(seed)`), da ne igra uvijek isto, a da partija bude ponovljiva.
+
+**Procjena.** U planu je pisalo "razlika broja mogućih poteza". Kad sam počeo pisati, vidio sam da to u Tribi nema smisla: oba igrača biraju iz **istog** skupa poteza (potez ne pripada igraču), pa bi razlika uvijek bila 0. Napravio sam dvije procjene i izmjerio ih:
+1. **mobilnost**: broj mogućih poteza, pozitivan ako sam ja na potezu, negativan ako je protivnik (što manje izbora ostavim protivniku, to bolje).
+2. **paritet**: gornja granica broja preostalih poteza je (slobodne tačke) // 3. Ako je neparna, igrač na potezu bi odigrao zadnji potez.
+
+Rezultati (`python3 minimax.py`, pola partija AI igra prvi, pola drugi):
+
+| tabla | dubina | mobilnost vs slučajni | paritet vs slučajni |
+|---|---|---|---|
+| 3×4 | 2 | 18/20 | 18/20 |
+| 4×4 | 1 | 18/20 | 17/20 |
+| 5×5 | 1 | 16/20 | 10/20 |
+
+Mobilnost protiv pariteta direktno (4×4, dubina 1): 34/40 za mobilnost. Na malim tablama razlike skoro nema, jer tamo odluku donose kraj igre i pravilo "tačno jedan potez". Na 5×5 je paritet na nivou slučajnog igrača. Granica (slobodne // 3) je previše gruba, jer stranice troše i tačke između vrhova. Zadana procjena je mobilnost.
+
+**Šta nije radilo: ubrzanje filtriranjem poteza.** Dubina 2 na 4×4 trajala je ~3,6 s po partiji. Profiler je pokazao da skoro sve vrijeme odlazi na generisanje svih poteza u svakom čvoru (8459 čvorova za jedan potez). Ideja je bila da dijete ne generiše poteze ispočetka, nego da od roditeljeve liste zadrži poteze koji ne diraju novi trougao. Napisao sam to i test je pokazao da daje isti skup poteza kao generator, ali je bilo **sporije**. Cijeli test sam morao prekinuti poslije 10 minuta. Mjerenje: 20 puta generisanje poteza poslije jednog poteza na 4×4 trajalo je 0,01 s, a filtriranje istih 20 lista 0,06 s. Razlog: generator pamti rezultat za svaki **par tačaka** (na 4×4 ima ~120 parova), a filtriranje radi punu provjeru dodira dva trougla (9 parova stranica) za svaki od ~500 poteza. Vratio sam generisanje ispočetka. Pravo ubrzanje treba doći od alfa-beta odsijecanja (sljedeći dan), koje smanjuje broj čvorova.
+
+**Ostaje:** dubina 1 na 5×5 traje ~1,3 s po partiji, a na 10×10 i 20×20 minimax ovako ne može ni prvi potez, jer na praznoj 20×20 ima ~10 miliona trojki. To je dan 10 (ograničen skup kandidata, iterativno produbljivanje).

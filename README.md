@@ -27,6 +27,8 @@ pa otvoriti http://localhost:8000. Ne treba ništa instalirati, server koristi s
 
 **Slučajni protiv slučajnog:** `python3 igraci.py`
 
+**Minimax protiv slučajnog** (i poređenje procjena): `python3 minimax.py`
+
 **Testovi** (svaki fajl pokreće svoje provjere):
 
 ```
@@ -34,6 +36,7 @@ python3 tabla.py
 python3 geometrija.py
 python3 pravila.py
 python3 igra.py
+python3 minimax.py
 ```
 
 ## Struktura
@@ -43,6 +46,7 @@ python3 igra.py
 - `igra.py` - stanje partije (ko je na potezu, odigrani trouglovi, kraj, pobjednik), generisanje svih poteza
 - `konzola.py` - igra u konzoli, čovjek protiv čovjeka
 - `igraci.py` - slučajni igrač (sa seedom), odigravanje partije između dva igrača
+- `minimax.py` - AI igrač: minimax do zadate dubine, procjene pozicije (mobilnost, paritet)
 - `server.py` - web server (JSON API) između preglednika i Pythona
 - `web/` - grafički prikaz (HTML/CSS/JS)
 - `ploce/` - snimljene ploče
