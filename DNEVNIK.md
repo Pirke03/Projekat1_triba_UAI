@@ -31,3 +31,27 @@
 - Za sada se potrošene tačke računaju ispočetka pri svakoj provjeri. To je sporo kad bude puno poteza (AI će provjeravati hiljade poteza), pa ću ih u stanju igre (sutra) čuvati u skupu i dopunjavati poslije svakog poteza.
 
 **Šta nije radilo:** u jednom testu sam pogrešno očekivao da je trougao (2,2),(2,3),(3,2) unutar trougla (0,0),(0,5),(5,0) bez dodira, a tačke (2,3) i (3,2) leže na hipotenuzi. Kod je bio u pravu, test je popravljen.
+
+## 2026-12-19
+
+Pet dana nisam radio na projektu (od 14.12.), pa sam danas u jednom danu uradio dijelove plana predviđene za 4 dana: stanje igre, slučajnog igrača, server i grafički prikaz s klikovima.
+
+**Stanje igre (`igra.py`).** Klasa `Igra` pamti tablu, odigrane trouglove, ko je koji odigrao i ko je na potezu. Potrošene tačke čuvam u skupu i dopunjavam poslije svakog poteza (kako sam planirao 14.12.), a `provjeri_potez` sada može primiti gotov skup, pa ga ne računa ispočetka. Nedozvoljen potez se ne odigra i stanje ostaje isto. Kraj igre: igrač na potezu nema dozvoljen potez i gubi. Za to nije potrebno generisati sve poteze, dovoljno je naći jedan, a rezultat pamtim dok se ne odigra novi potez.
+
+**Generisanje svih poteza.** Najjednostavnije je proći kroz sve trojke slobodnih tačaka i za svaku pozvati `provjeri_potez`. Ali ista duž (npr. `ab`) se pojavljuje u mnogo trouglova, pa je pitanje "dira li duž `ab` neki stari trougao" računato mnogo puta. Zato rezultat za svaki par tačaka pamtim u rječniku, i trojku uopšte ne gledam ako par `ab` ne valja. Provjera: na 2×2 ima 4 poteza, na 3×3 ima 76 (84 trojke minus 8 na istoj pravoj), a na 6×6 s dva odigrana trougla generator daje isti skup od 410 poteza kao provjera svih trojki preko `pravila.py`.
+
+**Konzolna igra (`konzola.py`).** Potez se unosi kao 6 brojeva. Ovo je samo za testiranje pravila prije GUI-ja.
+
+**Slučajni igrač (`igraci.py`).** Mora birati *slučajan dozvoljen potez* i primati seed (zbog ponovljivosti eksperimenata). Ima svoj `random.Random(seed)`, da ne zavisi od globalnog `random`. Prva ideja je bila generisati sve poteze i izabrati jedan, ali na praznoj 20×20 ima oko 10 miliona trojki tačaka. Zato biram slučajne trojke slobodnih tačaka dok ne naiđem na dozvoljenu. Pošto je svaka trojka jednako vjerovatna, svaki dozvoljen potez je jednako vjerovatan, isto kao da sam izabrao iz liste svih. Ako ni poslije N pokušaja ne nađem potez, generišem sve i biram iz liste.
+- **Šta nije radilo:** s N = 500 partija slučajni protiv slučajnog na 20×20 trajala je ~14 s. Profiler je pokazao da skoro sve vrijeme odlazi na generisanje svih poteza pred kraj partije (12 miliona poziva `duzi_se_sijeku`). Dvije popravke:
+  1. Okvir (pravougaonik) oko duži i oko trougla: ako se okviri ne preklapaju, presjek je nemoguć i ne računam ga. Sa ovim je partija trajala ~7 s.
+  2. Broj pokušaja: izmjerio sam prosječno vrijeme partije na 20×20 (3 partije) za N = 500: 7,3 s, N = 3000: 3,3 s, N = 10000: 4,1 s, N = 30000: 5,8 s. Izabrao sam 3000. S više pokušaja se rjeđe generišu svi potezi, ali previše pokušaja na kraju partije (kad stvarno nema poteza) troši više vremena nego generisanje.
+- Slučajni protiv slučajnog (`python3 igraci.py`): 4×4: prvi pobijedio 130/200; 6×6: 89/200; 10×10: 27/50; 20×20: 4/10. Ovo još nije eksperiment, samo provjera da sve radi do kraja.
+- Ostaje problem: kraj partije na 20×20 je i dalje skup. Kad bude AI igrač, to ću opet mjeriti (eksperiment 5.1 traži 1000 partija na 20×20).
+
+**Server (`server.py`).** U planu je bio Flask. Odlučio sam se za `http.server` iz standardne biblioteke: za tri putanje (stanje, potez, nova partija) Flask nije potreban, a ovako se projekat pokreće bez instaliranja ičega, što je bitno da bi svako mogao ponovo pokrenuti projekat. Cijena je malo više koda (ručno slanje JSON-a i fajlova). Server pamti jednu partiju (jedan korisnik), sluša samo na `127.0.0.1` i daje samo fajlove iz foldera `web/`.
+
+**Grafički prikaz (`web/`).** Razmatrao sam canvas i SVG. Izabrao sam **SVG**, jer je svaka tačka poseban element koji može imati svoj klik, pa ne moram računati koju je tačku korisnik kliknuo iz koordinata miša. Izgled je kao na slici u zadatku: tamna pozadina, plavi (igrač 1) i narandžasti (igrač 2) trouglovi, crveni vrhovi, tamnije potrošene tačke i bočne linije u boji igrača na potezu. Izbačene tačke su mali sivi x.
+
+**Potez klikom.** Igrač klikne tri tačke (ponovni klik poništava izbor), JS ih pošalje serveru, a **pravila provjerava samo Python**. JS ne zna pravila, samo prikazuje poruku koju vrati server (npr. "tacka (0, 0) je vec iskoristena"). Tako su pravila na jednom mjestu i aplikacija ne može dozvoliti potez koji Python ne bi dozvolio.
+- Testirao sam API preko `curl`-a (dozvoljen i nedozvoljen potez, pogrešan JSON, pokušaj čitanja fajla van `web/`) i cijelu partiju na 4×4 do kraja.
