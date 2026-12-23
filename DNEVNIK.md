@@ -82,3 +82,64 @@ Mobilnost protiv pariteta direktno (4×4, dubina 1): 34/40 za mobilnost. Na mali
 **Šta nije radilo: ubrzanje filtriranjem poteza.** Dubina 2 na 4×4 trajala je ~3,6 s po partiji. Profiler je pokazao da skoro sve vrijeme odlazi na generisanje svih poteza u svakom čvoru (8459 čvorova za jedan potez). Ideja je bila da dijete ne generiše poteze ispočetka, nego da od roditeljeve liste zadrži poteze koji ne diraju novi trougao. Napisao sam to i test je pokazao da daje isti skup poteza kao generator, ali je bilo **sporije**. Cijeli test sam morao prekinuti poslije 10 minuta. Mjerenje: 20 puta generisanje poteza poslije jednog poteza na 4×4 trajalo je 0,01 s, a filtriranje istih 20 lista 0,06 s. Razlog: generator pamti rezultat za svaki **par tačaka** (na 4×4 ima ~120 parova), a filtriranje radi punu provjeru dodira dva trougla (9 parova stranica) za svaki od ~500 poteza. Vratio sam generisanje ispočetka. Pravo ubrzanje treba doći od alfa-beta odsijecanja (sljedeći dan), koje smanjuje broj čvorova.
 
 **Ostaje:** dubina 1 na 5×5 traje ~1,3 s po partiji, a na 10×10 i 20×20 minimax ovako ne može ni prvi potez, jer na praznoj 20×20 ima ~10 miliona trojki. To je dan 10 (ograničen skup kandidata, iterativno produbljivanje).
+
+## 2026-12-23
+
+Opet nekoliko dana pauze (od 19.12.), pa sam danas radio duže i uradio dijelove plana za više dana: alfa-beta, AI za velike table, meni u aplikaciji, posebne ploče, pregled partije i eksperiment 5.1.
+
+**Alfa-beta (`minimax.py`, dan 9 plana).** Dodao sam odsijecanje u postojeći minimax (može se isključiti zbog poređenja). Uz alfa = najbolje što ja sigurno mogu dobiti i beta = najbolje što protivnik sigurno može dobiti, kad je alfa ≥ beta ostali potezi u čvoru ne mogu promijeniti rezultat. Provjera: na 15 pozicija (4×4 i 5×5, dubine 2 i 3) alfa-beta daje **istu vrijednost** kao obični minimax.
+
+Redoslijed poteza: probao sam tri: slučajni, prvo "veliki" potezi (troše najviše tačaka) i prvo "mali". Ideja za "velike": veliki trougao ostavi protivniku najmanje poteza, pa je vjerovatno dobar potez, a alfa-beta najviše odsijeca kad je dobar potez prvi. Broj posjećenih čvorova (zbir po 5 pozicija):
+
+| tabla, dubina | bez odsijecanja | alfa-beta, slučajni | alfa-beta, veliki | alfa-beta, mali |
+|---|---|---|---|---|
+| 4×4 prazna, d=2 | 199160 | 6320 | 5720 | 7315 |
+| 4×4 poslije 1 poteza, d=3 | 6463 | 1332 | 883 | 1027 |
+| 5×5 poslije 1 poteza, d=2 | 500492 (228 s) | 17762 | 10022 (5,8 s) | 12882 |
+
+Izabrao sam "veliki". Usput sam vidio da se promijenio rezultat pariteta iz 19.12. (4×4: 8/20 umjesto 17/20 protiv slučajnog). Razlog je što paritet daje mnogo jednakih vrijednosti, a među jednakima se sada prvo bira veliki trougao, ne slučajan. Mobilnost je ostala ista (18/20). Rezultati od 19.12. su dobijeni sa slučajnim redoslijedom.
+
+**AI za velike table (`ai.py`, dan 10 plana).** Mjerio sam generisanje svih poteza na 20×20 tokom partije slučajnih igrača: i kad ostane samo 1–5 poteza, traje ~0,05 s, jer svaki put provjerava sve parove slobodnih tačaka (na kraju ih ima još ~110, ali su skoro sve "zatvorene"). Broj slobodnih tačaka zato nije dobra mjera koliko je igre ostalo: partija se završila sa 107 slobodnih tačaka. S 0,05 s po čvoru pretraga ne može ići u dubinu.
+
+*Graf slobodnih duži.* Poziciju pamtim kao graf: tačke su slobodne tačke, a dvije su spojene ako duž između njih ne dira nijedan trougao. Potez je trougao u grafu (tri duži, tačke nisu na istoj pravoj). Poslije poteza samo izbacim potrošene tačke i duži koje diraju novi trougao. Iz grafa izbacujem i duži koje nisu stranica nijednog mogućeg trougla, jer ni kasnije neće biti (graf se samo smanjuje). Pred kraj partije graf ima samo nekoliko desetina duži. 19.12. je filtriranje **poteza** bilo sporije od generisanja ispočetka. Ovdje filtriram **duži**, kojih je mnogo manje nego poteza, pa se isplati. Test: na 5 partija 6×7 graf daje isti skup poteza kao `igra.py` poslije svakog poteza.
+- Graf je i ključ za tabelu riješenih pozicija: pozicija je potpuno određena grafom, jer oba igrača biraju iz istih poteza. Pamtim samo sigurne rezultate (pobjeda/poraz), jer oni ne zavise od dubine.
+- **Greška koju sam našao:** prvo sam poziciju pamtio kao izgubljenu i kad je alfa-beta prekinuo petlju. Tada ostali potezi nisu ni pogledani, pa poraz nije dokazan. Popravljeno: poraz se pamti samo ako su pogledani svi potezi.
+- **Greška (nađena čitanjem koda, prije prvog pokretanja):** vrijednost pobjede je bila 1000, kao u `minimax.py`, a "sigurna pobjeda" je bila sve iznad 900. Procjena je broj mogućih poteza, a u `ai.py` ih može biti i do 1500. Pozicija s puno poteza bi se tada računala kao dokazana pobjeda, pretraga bi stala, a pozicija bi se pogrešno upisala u tabelu riješenih. Popravljeno: pobjeda je 100 000, a "sigurno" je sve iznad 99 000.
+- **Sporo čišćenje grafa (nađeno čitanjem koda, prije pokretanja):** prva verzija `ocisti_graf` je poslije svakog poteza ponovo provjeravala sve duži grafa. Na praznoj 20×20 to je ~80 000 duži, i to za svako dijete u pretrazi. Popravljeno: provjeravam samo tačke koje su izgubile neku duž, a kad izbacim duž ab, na provjeru opet idu a i b.
+- **Prva proba AI-ja protiv slučajnog** (ograničenje 0,25 s po potezu, bez redoslijeda poteza): 6×6 15/20, 10×10 18/20, 20×20 4/6. Mala tabla je ispala najgora, što me navelo da pogledam poraze (vidi dolje).
+- Pretragu sam napisao kao *negamax*: isti minimax, samo je vrijednost uvijek iz ugla igrača na potezu (moja vrijednost = −protivnikova), pa ima jedna grana umjesto dvije.
+
+*Iterativno produbljivanje.* Dubina 1, 2, 3... dok ima vremena. Ako vrijeme istekne usred dubine, važi zadnja završena dubina, a njen najbolji potez se na sljedećoj dubini proba prvi.
+
+*Previše poteza.* Na praznoj 20×20 ima ~10 miliona poteza. Ako ih u poziciji ima više od 1500, AI ne pretražuje, nego igra potez "otvaranja" (vidi dolje). Ispod 1500 poteza pretražuje sve poteze.
+
+*Vrijeme ili "rad".* Prvo sam pretragu ograničio vremenom. Ali zadatak traži da se svaki broj može ponovo dobiti, a s vremenom ista partija ispadne drugačije na sporijem računaru ili kad računar radi još nešto. Onda sam probao broj čvorova. Na 20×20 se pokazalo da čvor s velikim grafom (700 duži) traje ~2 ms, a s malim skoro ništa, pa je isti broj čvorova trajao od 0 do 6 s. Na kraju sam izabrao **broj pregledanih duži** ("rad"): najviše vremena ode na pravljenje grafa djeteta, a ono pregleda sve duži roditelja. Na mom računaru je to ~430 000 duži u sekundi. (Test sa 30 000 čvorova po potezu na 10×10 i 20×20 nije završio ni za 10 minuta, pa sam ga prekinuo. Mjerenje je pokazalo da na 20×20 jedan potez sa samo 3000 čvorova traje do 5,7 s, jer su čvorovi s velikim grafom skupi.) U aplikaciji AI koristi vrijeme (korisnik ga bira u meniju), a u eksperimentima rad.
+
+*Redoslijed poteza u pretrazi.* Za ovaj AI sam umjesto broja potrošenih tačaka uzeo **površinu** trougla. Veliki trougao siječe najviše duži, pa najprije ostavi protivnika bez poteza. Na 6×6 protiv slučajnog (40 partija, rad ograničen na 3000 čvorova): po površini 7 poraza, bez redoslijeda 11.
+
+**Šta nije radilo:** sa 3000 čvorova je AI na 6×6 izgubio 4/20 partija. U svim porazima je imao 230–960 mogućih poteza i stigao samo do dubine 1, pa nije vidio da slučajni igrač ima potez poslije kojeg AI nema poteza. Na 6×6 su partije kratke (4–8 poteza), jer slučajni igrač igra velike trouglove. S redoslijedom po površini dubina 2 je stala u 3000 čvorova, a s 30 000 čvorova AI je u istoj poziciji za ~1 s dokazao pobjedu (dubina 4).
+
+**Meni u aplikaciji (dan 11 plana).** Lijevo je meni: dimenzije (2–20), ko igra prvi, a ko drugi (čovjek ili AI, pa se dobiju sva tri načina igre) i vrijeme AI-ja po potezu. AI potez računa Python (`/api/ai`). JS samo vidi da je AI na potezu i zamoli server da odigra. Između AI poteza je pauza 0,4 s, da se AI protiv AI može pratiti, i postoji dugme za pauzu. Razmatrao sam da server sam igra AI poteze u posebnoj niti, ali onda bi preglednik morao stalno pitati za stanje. Ovako nema niti, a server i dalje sve provjerava (čovjek ne može poslati potez kad je AI na potezu). Ispod table piše dubina i vrijeme zadnjeg AI poteza i da li AI zna da pobjeđuje.
+
+**Posebne ploče (dan 12 plana).** "Uredi ploču": klik na tačku je izbacuje ili vraća. Oblici (krug, romb, krst) su izbačene tačke van oblika. Računa ih Python (`napravi_oblik` u `tabla.py`), da bi se isti oblici mogli koristiti i u eksperimentima. Snimanje i učitavanje koriste isti tekstualni format kao `ploce/` (`.` i `x`). Fajl se snima u pregledniku (preuzimanje), a tekst pretvara Python. Učitavanje provjerava fajl (dimenzije 1–20, dovoljno redova, samo `.` i `x`) i javlja grešku umjesto da napravi pogrešnu ploču.
+
+**Pregled partije (dan 13 plana).** Strelice ispod table: na početak, potez nazad, naprijed, na kraj. JS ne zna koje tačke potrošiti (to traži nzd iz `geometrija.py`), pa server u stanju šalje i potrošene tačke za svaki potez posebno. Na zadnjem potezu se pregled vraća na igru uživo, a dok je pregled uključen, klikovi na tablu ne rade. Zadnji odigrani trougao je nacrtan deblje.
+- API sam testirao `curl`-om: potez čovjeka kad je AI na potezu se odbija, AI protiv AI odigra partiju 7×9 s izbačenim tačkama do kraja, pogrešne dimenzije, nepoznat igrač, tačka van table i neispravan fajl ploče se odbijaju s porukom.
+
+**Otvaranje na velikim tablama.** Dok ima više od 1500 poteza, AI ne pretražuje. Probao sam tri pravila:
+- "mali": najmanji trougao (3 susjedne tačke). Ideja je da troši najmanje tačaka i ne kvari tablu.
+- "slucajni": slučajan potez iz grafa.
+- "veliki": od 50 slučajnih poteza onaj s najvećom površinom. Ideja je da se partija brže približi kraju, gdje AI pretražuje.
+
+Prvo sam uporedio budžete rada (300 000 i 1 000 000 duži po potezu) za "mali" i "slucajni". Na 6×6 je s 300 000 bilo 8 i 5 poraza od 40, a s 1 000 000 po 2. Zato eksperiment koristi 1 000 000 (~2 s po potezu). Onda sam, sa 1 000 000, uporedio sva tri otvaranja (porazi):
+
+| otvaranje | 10×10 (40 partija) | 20×20 (10 partija) |
+|---|---|---|
+| mali | 6 | 1 |
+| slucajni | 4 | 2 |
+| veliki | 3 | 4 |
+
+Razlike su male i idu u različitim smjerovima na dvije table, pa ih ne mogu razlikovati od slučajnosti (premalo partija). Izabrao sam **slučajno otvaranje**, jer je najjednostavnije, a nijedno drugo nije pokazalo da je bolje. Primijetio sam i da otvaranje "mali" na 20×20 čini partiju jako dugom (78 poteza u jednoj partiji), pa AI dugo ostaje s velikim grafom. Ovo nije riješeno. Pravo pitanje je kako igrati dok je tabla velika, a to ostaje za analizu poraza.
+
+**Eksperiment 5.1 (`eksperiment_5_1.py`, dan 14 plana).** AI (rad 1 000 000 duži po potezu, slučajno otvaranje) protiv slučajnog igrača, 1000 partija na 6×6, 10×10 i 20×20. U parnim partijama AI igra prvi, u neparnim drugi. Partija i koristi seed i za AI i 100000 + i za slučajnog igrača. Partije su nezavisne, pa se igraju paralelno (`multiprocessing`, sva jezgra). Rezultat ne zavisi od broja procesa, jer svaka partija ima svoje seedove, a AI je ograničen radom, ne vremenom. Proba s 8 partija pokrenuta dva puta dala je isti rezultat.
+- Zašto 1 000 000 duži (~2 s po potezu, a samo dok ima ≤1500 poteza): manji budžet je na 6×6 davao primjetno više poraza, a veći bi eksperiment produžio na više sati. Procjena trajanja s ovim budžetom je ~2 sata na 8 jezgara.
