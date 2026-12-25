@@ -143,3 +143,23 @@ Razlike su male i idu u različitim smjerovima na dvije table, pa ih ne mogu raz
 
 **Eksperiment 5.1 (`eksperiment_5_1.py`, dan 14 plana).** AI (rad 1 000 000 duži po potezu, slučajno otvaranje) protiv slučajnog igrača, 1000 partija na 6×6, 10×10 i 20×20. U parnim partijama AI igra prvi, u neparnim drugi. Partija i koristi seed i za AI i 100000 + i za slučajnog igrača. Partije su nezavisne, pa se igraju paralelno (`multiprocessing`, sva jezgra). Rezultat ne zavisi od broja procesa, jer svaka partija ima svoje seedove, a AI je ograničen radom, ne vremenom. Proba s 8 partija pokrenuta dva puta dala je isti rezultat.
 - Zašto 1 000 000 duži (~2 s po potezu, a samo dok ima ≤1500 poteza): manji budžet je na 6×6 davao primjetno više poraza, a veći bi eksperiment produžio na više sati. Procjena trajanja s ovim budžetom je ~2 sata na 8 jezgara.
+
+## 2026-12-24
+
+**Greška: eksperiment 5.1 je pao na 20×20.** 6×6 i 10×10 su završili (948/1000 i 877/1000), a na 20×20 je AI pao s `IndexError` u `slucajni_potez`: izabrao je tačku iz grafa koja nema nijednog susjeda. Uzrok je u `graf_poslije_poteza`. Svaku duž gledam samo jednom, iz manje tačke (a < b). Kad je ta manja tačka potrošena, preskočio sam je, ali njene susjede nisam stavio na čišćenje, pa su u grafu ostajale tačke bez susjeda i beskorisne duži. Potezi su i dalje bili ispravni (test "isti potezi kao `igra.py`" je prolazio), jer trougao traži sve tri duži. Zato se greška vidjela tek u otvaranju na 20×20.
+- Popravka: kad je tačka potrošena, svi njeni nepotrošeni susjedi idu na čišćenje.
+- Novi, jači test: graf dopunjavan potez po potez mora biti **jednak** grafu napravljenom ispočetka iz stanja igre. Stari kod pada na tom testu (5 pozicija se razlikovalo), novi prolazi. Prethodni test je provjeravao samo poteze, a ne i sam graf, pa ovo nije uhvatio.
+- Rezultate za 6×6 i 10×10 iz prvog pokretanja ne koristim. Partije su bile po pravilima, ali popravljeni AI pretražuje malo drugačije (tabela riješenih pozicija ima druge ključeve), pa se ti brojevi ne bi mogli ponoviti sa sadašnjim kodom. Eksperiment sam pokrenuo ispočetka.
+
+**Rezultati eksperimenta 5.1** (`python3 eksperiment_5_1.py`, AI: rad 1 000 000 duži po potezu, slučajno otvaranje; završeno 25.12.):
+
+| tabla | AI prvi | AI drugi | ukupno | prosječno poteza u partiji |
+|---|---|---|---|---|
+| 6×6 | 469/500 | 476/500 | 945/1000 | 6,4 |
+| 10×10 | 441/500 | 441/500 | 882/1000 | 17,1 |
+| 20×20 | 393/500 | 410/500 | 803/1000 | 67,1 |
+
+- Vremena u `rezultati/eksperiment_5_1.csv` (kolona `sekundi`) i trajanje u ispisu (99, 490 i 1349 min) **nisu tačna**. Laptop je na bateriji više puta otišao na spavanje dok je eksperiment radio. Na same rezultate to ne utiče, jer je AI ograničen radom, a ne vremenom. U prvom pokretanju, dok je računar bio budan, 6×6 je trajalo 6,6 min, a 10×10 24,3 min.
+- Što je tabla veća, AI je slabiji: na 20×20 izgubi skoro svaku petu partiju. Moje objašnjenje, koje još treba provjeriti: na 20×20 AI pretražuje samo dok ima ≤1500 poteza, a do tada igra slučajno (otvaranje), isto kao protivnik. Kad počne pretraživati, pozicija je možda već izgubljena, a graf je još velik, pa ni s 1 000 000 duži ne stigne duboko.
+- Na 6×6 i 10×10 nema velike razlike između igre kao prvi i kao drugi. Na 20×20 AI kao prvi izgubi 107, a kao drugi 90 partija.
+- Potezi svih 370 izgubljenih partija su u `rezultati/porazi_5_1.txt`. Svaki poraz treba pogledati, to je sljedeći korak (analiza poraza, dan 15 plana).

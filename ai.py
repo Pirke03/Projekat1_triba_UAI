@@ -97,6 +97,11 @@ def graf_poslije_poteza(graf, potez):
     pogodjene = set()   # tacke koje su izgubile bar jednu duz (samo njih poslije cistim)
     for a in graf:
         if a in potrosene:
+            # sve duzi iz a nestaju, pa njeni susjedi gube duz i moraju na ciscenje
+            # (ovo je falilo u prvoj verziji, vidi DNEVNIK 2026-12-24)
+            for b in graf[a]:
+                if b not in potrosene:
+                    pogodjene.add(b)
             continue
         for b in graf[a]:
             # svaku duz gledam jednom (a < b)
@@ -375,11 +380,13 @@ if __name__ == "__main__":
         graf = napravi_graf(ig)
         while not ig.je_kraj():
             assert set(potezi_iz_grafa(graf)) == set(ig.svi_potezi())
+            # graf dopunjavan potez po potez mora biti isti kao graf napravljen ispocetka
+            assert graf == napravi_graf(ig)
             potez = sl.izaberi_potez(ig)
             ig.odigraj(potez)
             graf = graf_poslije_poteza(graf, potez)
         assert potezi_iz_grafa(graf) == []
-    print("graf daje iste poteze kao igra.py")
+    print("graf daje iste poteze kao igra.py i isti je kao graf napravljen ispocetka")
 
     # 2) ista seed -> ista partija
     # (s ogranicenjem rada; s ogranicenjem vremena partija moze ispasti drugacija)

@@ -1,0 +1,7 @@
+AI: rad 1000000 po potezu, otvaranje slucajni | 1000 partija po tabli
+6x6: AI prvi 469/500, AI drugi 476/500, ukupno 945/1000 | 99.2 min
+10x10: AI prvi 441/500, AI drugi 441/500, ukupno 882/1000 | 490.1 min
+20x20: AI prvi 393/500, AI drugi 410/500, ukupno 803/1000 | 1349.2 min
+6x6: AI prvi 469/500, AI drugi 476/500, ukupno 945/1000 | 99.2 min
+10x10: AI prvi 441/500, AI drugi 441/500, ukupno 882/1000 | 490.1 min
+20x20: AI prvi 393/500, AI drugi 410/500, ukupno 803/1000 | 1349.2 min
